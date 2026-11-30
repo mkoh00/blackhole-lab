@@ -16,6 +16,13 @@ export const DEFAULT_SETTINGS = {
     doppler: 1.0, // 0 = 영화 스타일, 1 = 물리 정확
     guide: false, // 이론상 그림자 경계 표시
   },
+  camera: {
+    diagonalInch: 14, // 모니터 대각선 (인치)
+    depthMm: 400, // 블랙홀 중심이 화면 뒤로 들어간 깊이
+    gain: 1.0, // 머리 움직임 배율 (1 = 실제 그대로)
+    fovDeg: 62, // 웹캠 가로 화각
+    preview: true,
+  },
   background: {
     mode: 'stars', // stars | pattern | photo | webcam
     skyBrightness: 1.0,

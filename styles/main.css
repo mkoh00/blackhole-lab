@@ -56,6 +56,22 @@ html, body {
 .hud-label { color: var(--muted); }
 .hud-value { font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ── 카메라 미리보기 ───────────────────── */
+.camera-preview {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 2;
+  width: 192px;
+  height: 144px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  background: #000;
+  opacity: 0.9;
+}
+.camera-preview[hidden] { display: none; }
+body.ui-hidden .camera-preview { display: none; }
+
 /* ── 설정 패널 ─────────────────────────── */
 .panel {
   position: fixed;

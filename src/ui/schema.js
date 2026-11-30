@@ -1,6 +1,9 @@
 // 설정 패널 구성. actions에는 버튼을 눌렀을 때 할 일이 들어온다.
 import { PRESETS } from '../view/presets.js';
 
+export const CAMERA_INTRO =
+  '창문 모드: 웹캠으로 머리 위치를 따라가요. 고개를 움직이면 모니터 너머의 블랙홀을 다른 각도에서 들여다볼 수 있어요. 전체화면(F)에서 가장 정확해요.';
+
 const pct = (v) => `${Math.round(v * 100)}%`;
 const times = (v) => `×${v.toFixed(2)}`;
 
@@ -19,6 +22,20 @@ export function buildSchema(actions) {
       controls: [
         { type: 'buttons', items: [{ id: 'plunge', label: '블랙홀로 뛰어들기', primary: true, onClick: actions.plunge }] },
         { type: 'note', text: '떨어지는 동안 드래그해서 뒤를 돌아보세요. 바깥 우주가 어떻게 보이는지 달라져요.' },
+      ],
+    },
+    {
+      title: '카메라',
+      controls: [
+        { type: 'buttons', items: [{ id: 'window-toggle', label: '창문 모드 켜기', primary: true, onClick: actions.windowMode }] },
+        { type: 'note', id: 'camera-status', text: CAMERA_INTRO },
+        { type: 'buttons', items: [{ id: 'calibrate', label: '지금 자리를 정면으로 (C)', onClick: actions.calibrate }] },
+        { type: 'range', label: '화면 크기 (대각선)', path: 'camera.diagonalInch', min: 10, max: 34, step: 0.1, format: (v) => `${v.toFixed(1)}″` },
+        { type: 'range', label: '블랙홀 깊이 (화면 뒤)', path: 'camera.depthMm', min: 0, max: 1500, step: 10, format: (v) => `${(v / 10).toFixed(0)} cm` },
+        { type: 'range', label: '효과 강도', path: 'camera.gain', min: 0.3, max: 3, step: 0.05, format: times },
+        { type: 'range', label: '웹캠 화각 (보정)', path: 'camera.fovDeg', min: 40, max: 100, step: 1, format: (v) => `${v}°` },
+        { type: 'toggle', label: '카메라 미리보기', path: 'camera.preview' },
+        { type: 'note', text: '카메라 영상은 이 PC 안에서만 처리되고, 저장하거나 어디로 보내지 않아요. 배경을 "웹캠"으로 바꾸면 내 모습이 블랙홀 뒤에서 휘어 보여요 (거울 모드).' },
       ],
     },
     {
@@ -56,6 +73,7 @@ export function buildSchema(actions) {
             { value: 'stars', label: '우주' },
             { value: 'pattern', label: '격자' },
             { value: 'photo', label: '내 사진' },
+            { value: 'webcam', label: '웹캠' },
           ],
         },
         { type: 'file', id: 'photo-file', label: '사진 고르기…', accept: 'image/*', onFile: actions.photo },

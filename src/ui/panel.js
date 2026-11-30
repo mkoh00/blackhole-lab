@@ -64,7 +64,11 @@ export class Panel {
       case 'choice': return this.#choice(c);
       case 'buttons': return this.#buttons(c);
       case 'file': return this.#file(c);
-      case 'note': return el('p', 'panel-note', c.text);
+      case 'note': {
+        const p = el('p', 'panel-note', c.text);
+        if (c.id) this.byId.set(c.id, p);
+        return p;
+      }
       default: throw new Error(`알 수 없는 컨트롤: ${c.type}`);
     }
   }

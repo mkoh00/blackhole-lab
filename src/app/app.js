@@ -10,8 +10,9 @@ import { PhotoSource } from '../background/photoSource.js';
 import { drawTestPattern } from '../background/testPattern.js';
 import { createSettings } from './settings.js';
 import { NO_PHOTO, buildFrame, photoPlane, shadowEdgeCos } from './frame.js';
+import { CameraModes } from './cameraModes.js';
 import { Panel } from '../ui/panel.js';
-import { buildSchema } from '../ui/schema.js';
+import { CAMERA_INTRO, buildSchema } from '../ui/schema.js';
 import { Hud } from '../ui/hud.js';
 import { showToast } from '../ui/toast.js';
 import { clockRate, formatDuration, properTimeToHorizon, toSgrASeconds } from '../physics/info.js';
@@ -36,6 +37,14 @@ export class App {
     this.pattern = new PhotoSource(gl);
     this.pattern.setImage(drawTestPattern(), '격자');
 
+    // 테스트용 주소 옵션: ?fakecam=1 (가짜 카메라 영상), ?fakehead=1 (마우스 위치를 머리 위치로)
+    const params = new URLSearchParams(location.search);
+    this.camera = new CameraModes(gl, this.settings, {
+      fakeCam: params.has('fakecam'),
+      fakeHeadInput: params.has('fakehead') ? this.input : null,
+    });
+    this.lastStatusUpdate = 0;
+
     this.panel = new Panel(
       document.getElementById('panel-body'),
       this.settings,
@@ -43,6 +52,8 @@ export class App {
         preset: (p) => this.#preset(p),
         plunge: () => this.togglePlunge(),
         photo: (file) => this.#loadPhoto(file),
+        windowMode: () => this.toggleWindowMode(),
+        calibrate: () => this.#calibrate(),
       }),
       (path, value) => this.#onSetting(path, value),
     );
@@ -77,6 +88,45 @@ export class App {
     }
   }
 
+  async toggleWindowMode() {
+    const on = !this.camera.windowOn;
+    this.panel.setDisabled('window-toggle', true);
+    if (on) this.panel.setText('camera-status', '카메라 켜는 중… 브라우저가 권한을 물어보면 허용해주세요.');
+    try {
+      await this.camera.setWindowMode(on);
+      if (on) {
+        showToast('창문 모드: 고개를 천천히 좌우·위아래로 움직여 보세요. 편하게 앉아서 C를 누르면 그 자리가 정면이 돼요.', 7000);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast(err.message ?? String(err), 7000);
+    } finally {
+      this.panel.setDisabled('window-toggle', false);
+      this.panel.setText('window-toggle', this.camera.windowOn ? '창문 모드 끄기' : '창문 모드 켜기');
+      if (!this.camera.windowOn) this.panel.setText('camera-status', CAMERA_INTRO);
+    }
+  }
+
+  #calibrate() {
+    if (!this.camera.windowOn) {
+      showToast('먼저 창문 모드를 켜주세요.');
+      return;
+    }
+    showToast(this.camera.calibrate() ? '지금 자리를 정면으로 맞췄어요.' : '아직 얼굴을 찾지 못했어요. 화면 정면에 앉아주세요.');
+  }
+
+  async #setWebcamBackground(on) {
+    try {
+      await this.camera.setWebcamBackground(on);
+      if (on) showToast('거울 모드: 내 모습이 블랙홀 뒤에 서 있어요. 블랙홀 바로 뒤에 오면 아인슈타인 링이 돼요.', 6000);
+    } catch (err) {
+      console.error(err);
+      showToast(err.message ?? String(err), 7000);
+      this.settings.background.mode = 'stars';
+      this.panel.refresh();
+    }
+  }
+
   #preset(p) {
     if (this.plunge.active) {
       this.plunge.stop();
@@ -102,6 +152,7 @@ export class App {
       // 사진이 아직 없으면 파일 고르기 창을 연다 (클릭 이벤트 안이라 브라우저가 허용한다)
       this.panel.get('photo-file')?.querySelector('input')?.click();
     }
+    if (path === 'background.mode') this.#setWebcamBackground(value === 'webcam');
     if (path === 'quality.mode') this.quality.reset(performance.now());
   }
 
@@ -110,6 +161,7 @@ export class App {
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-hidden');
       else if (e.key === 'f' || e.key === 'F') this.#toggleFullscreen();
+      else if (e.key === 'c' || e.key === 'C') this.#calibrate();
       else if (e.key === ' ') {
         e.preventDefault();
         this.togglePlunge();
@@ -124,13 +176,16 @@ export class App {
 
   #photoUniforms(origin, basis) {
     const { mode, photoSize, photoBrightness } = this.settings.background;
-    const source = mode === 'pattern' ? this.pattern : mode === 'photo' && this.photo.texture ? this.photo : null;
+    let source = null;
+    if (mode === 'pattern') source = this.pattern;
+    else if (mode === 'photo' && this.photo.texture) source = this.photo;
+    else if (mode === 'webcam' && this.camera.video.ready) source = this.camera.video;
     if (!source) return NO_PHOTO;
     return {
       enabled: true,
       texture: source.texture,
       ...photoPlane(origin, basis.right, source.aspect, photoSize),
-      mirror: false,
+      mirror: mode === 'webcam', // 웹캠은 거울처럼 좌우를 뒤집어야 자연스럽다
       brightness: photoBrightness,
     };
   }
@@ -148,25 +203,34 @@ export class App {
     this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, dpr);
 
     if (this.plunge.active && this.plunge.update(dt)) this.#afterPlunge(true);
+    this.camera.update(now);
 
-    let origin;
+    const fovY = (s.view.fovDeg * Math.PI) / 180;
+    const aspect = this.canvas.width / this.canvas.height;
+    let ray;
     let basis;
     let beta = [0, 0, 0];
     let fade = 1;
     if (this.plunge.active) {
-      origin = this.plunge.position();
       basis = turnBasis(lookBasis(this.plunge.forward()), this.plunge.yaw, this.plunge.pitch);
+      ray = perspectiveRay(this.plunge.position(), basis, fovY, aspect);
       beta = this.plunge.beta();
       fade = this.plunge.fade();
     } else {
       this.orbit.autoRotate = s.view.autoRotate;
       this.orbit.update(dt, this.input.idleSeconds(now));
-      origin = this.orbit.position();
-      basis = lookBasis(scale(origin, -1));
+      const orbitPos = this.orbit.position();
+      if (this.camera.windowOn) {
+        // 창문 모드: 궤도 카메라는 창문의 방향과 구도만 정하고, 눈 위치는 머리 추적으로 정한다
+        ray = this.camera.windowRay(orbitPos, fovY);
+        basis = ray.basis;
+      } else {
+        basis = lookBasis(scale(orbitPos, -1));
+        ray = perspectiveRay(orbitPos, basis, fovY, aspect);
+      }
     }
+    const origin = ray.origin;
 
-    const aspect = this.canvas.width / this.canvas.height;
-    const ray = perspectiveRay(origin, basis, (s.view.fovDeg * Math.PI) / 180, aspect);
     const frame = buildFrame({
       settings: s,
       ray,
@@ -179,6 +243,10 @@ export class App {
     const size = this.renderer.render(frame);
 
     this.#updateHud(now, origin, beta, size);
+    if (this.camera.windowOn && now - this.lastStatusUpdate > 250) {
+      this.lastStatusUpdate = now;
+      this.panel.setText('camera-status', this.camera.statusText());
+    }
     requestAnimationFrame((t) => this.#frame(t));
   }
 
@@ -202,6 +270,15 @@ export class App {
           hint: '우리 은하 중심 블랙홀(궁수자리 A*) 크기일 때, 떨어지는 사람의 시계 기준',
         },
       );
+    }
+    const head = this.camera.windowOn ? this.camera.tracker.head : null;
+    if (head) {
+      entries.push({
+        key: 'head',
+        label: '머리 위치',
+        value: `${(head[0] / 10).toFixed(0)}, ${(head[1] / 10).toFixed(0)}, ${(head[2] / 10).toFixed(0)} cm`,
+        hint: '화면 중심 기준 (오른쪽, 위, 화면에서의 거리)',
+      });
     }
     entries.push({ key: 'perf', label: '렌더', value: `${this.fps.toFixed(0)} fps · ${size.width}×${size.height}` });
     this.hud.update(now, entries);
