@@ -68,6 +68,11 @@ test('떨어지는 관측자는 같은 자리의 정지 관측자보다 그림�
   const fall = shadowHalfAngle(r, freeFallBeta([r, 0, 0]));
   t.diagnostic(`r = 3: 정지 ${(stat * 180 / Math.PI).toFixed(2)}°, 자유낙하 ${(fall * 180 / Math.PI).toFixed(2)}°`);
   assert.ok(fall < stat);
+  // 광행차 공식 cos α' = (cos α + β) / (1 + β cos α), β = √(1/3), α = 45° → α' ≈ 24.20°
+  const beta = Math.sqrt(1 / r);
+  const c = Math.cos(Math.PI / 4);
+  const expected = Math.acos((c + beta) / (1 + beta * c));
+  assert.ok(close(fall, expected, 0.003), `측정 ${fall}, 이론 ${expected}`);
 });
 
 test('원반: 정면(Lz = 0)에서 본 진동수 비율은 √(1 − 1.5/r), ISCO 공전 속도는 광속의 절반', () => {

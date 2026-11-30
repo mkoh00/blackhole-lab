@@ -24,6 +24,8 @@ export class CameraModes {
     this.preview = new CameraPreview(document.getElementById('camera-preview'));
     this.windowOn = false;
     this.backgroundOn = false;
+    this.wantBackground = false;
+    this.acquiringBackground = false;
     this.calibrated = null;
     this.geometry = viewportGeometry(readViewport(), settings.camera.diagonalInch);
   }
@@ -46,16 +48,32 @@ export class CameraModes {
     this.windowOn = true;
   }
 
+  /**
+   * 웹캠 배경을 켜고 끈다. 앱이 매 프레임 설정값과 wantBackground를 비교해서 부른다.
+   * 권한 창이 떠 있는 동안 다른 배경으로 바꿔도, 카메라가 켜지는 즉시 다시 끈다.
+   */
   async setWebcamBackground(on) {
-    if (on === this.backgroundOn) return;
-    if (on) {
-      await this.webcam.acquire('background');
-      this.backgroundOn = true;
-    } else {
-      this.webcam.release('background');
-      this.backgroundOn = false;
-      this.video.reset();
+    this.wantBackground = on;
+    if (!on) {
+      if (this.backgroundOn) {
+        this.webcam.release('background');
+        this.backgroundOn = false;
+        this.video.reset();
+      }
+      return; // 켜는 중이었다면 아래의 대기가 끝난 뒤 정리된다
     }
+    if (this.backgroundOn || this.acquiringBackground) return;
+    this.acquiringBackground = true;
+    try {
+      await this.webcam.acquire('background');
+    } finally {
+      this.acquiringBackground = false;
+    }
+    if (!this.wantBackground) {
+      this.webcam.release('background');
+      return;
+    }
+    this.backgroundOn = true;
   }
 
   /** 지금 머리 위치를 화면 정면(기준 거리)으로 삼는다. */

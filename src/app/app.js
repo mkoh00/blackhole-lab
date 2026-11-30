@@ -118,7 +118,9 @@ export class App {
   async #setWebcamBackground(on) {
     try {
       await this.camera.setWebcamBackground(on);
-      if (on) showToast('거울 모드: 내 모습이 블랙홀 뒤에 서 있어요. 블랙홀 바로 뒤에 오면 아인슈타인 링이 돼요.', 6000);
+      if (on && this.camera.backgroundOn) {
+        showToast('거울 모드: 내 모습이 블랙홀 뒤에 서 있어요. 블랙홀 바로 뒤에 오면 아인슈타인 링이 돼요.', 6000);
+      }
     } catch (err) {
       console.error(err);
       showToast(err.message ?? String(err), 7000);
@@ -152,13 +154,15 @@ export class App {
       // 사진이 아직 없으면 파일 고르기 창을 연다 (클릭 이벤트 안이라 브라우저가 허용한다)
       this.panel.get('photo-file')?.querySelector('input')?.click();
     }
-    if (path === 'background.mode') this.#setWebcamBackground(value === 'webcam');
     if (path === 'quality.mode') this.quality.reset(performance.now());
   }
 
   #bindKeys() {
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      const t = e.target;
+      // 슬라이더를 만진 뒤에도 단축키가 먹도록, 막는 것은 글자 입력칸과 '포커스된 컨트롤 위의 Space'뿐이다
+      if (t instanceof HTMLInputElement && ['text', 'search', 'number'].includes(t.type)) return;
+      if (e.key === ' ' && (t instanceof HTMLInputElement || t instanceof HTMLButtonElement)) return;
       if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-hidden');
       else if (e.key === 'f' || e.key === 'F') this.#toggleFullscreen();
       else if (e.key === 'c' || e.key === 'C') this.#calibrate();
@@ -203,6 +207,10 @@ export class App {
     this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, dpr);
 
     if (this.plunge.active && this.plunge.update(dt)) this.#afterPlunge(true);
+
+    // 웹캠 배경은 설정값(background.mode)만 믿는다: 어떤 경로로 배경이 바뀌어도 여기서 카메라를 맞춘다
+    const wantWebcam = s.background.mode === 'webcam';
+    if (wantWebcam !== this.camera.wantBackground) this.#setWebcamBackground(wantWebcam);
     this.camera.update(now);
 
     const fovY = (s.view.fovDeg * Math.PI) / 180;

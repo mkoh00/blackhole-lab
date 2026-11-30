@@ -88,6 +88,8 @@ export class Webcam {
 
   async #start() {
     if (this.useFake) {
+      // 실제 카메라의 권한 창처럼 잠깐 기다렸다가 켜진다 (켜지는 사이에 끄는 경우를 시험할 수 있게)
+      await new Promise((resolve) => setTimeout(resolve, 400));
       this.fake = new FakeCamera();
       return;
     }
