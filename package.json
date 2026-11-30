@@ -1,0 +1,14 @@
+{
+  "name": "blackhole-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "브라우저에서 일반상대성이론대로 빛의 경로를 실시간 계산하는 블랙홀 시뮬레이터",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

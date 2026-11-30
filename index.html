@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Black Hole Lab</title>
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <canvas id="view" aria-label="블랙홀 시뮬레이션 화면"></canvas>
+
+  <div id="hud" class="hud"></div>
+
+  <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">설정</button>
+  <aside id="panel" class="panel">
+    <header class="panel-header">
+      <h1>Black Hole Lab</h1>
+      <p>일반상대성이론대로 휘는 빛을 픽셀마다 실시간으로 계산해요</p>
+    </header>
+    <div id="panel-body"></div>
+    <footer class="panel-footer">
+      <span><kbd>드래그</kbd> 회전</span>
+      <span><kbd>휠</kbd> 거리</span>
+      <span><kbd>Space</kbd> 뛰어들기</span>
+      <span><kbd>H</kbd> 화면 정리</span>
+      <span><kbd>F</kbd> 전체화면</span>
+    </footer>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <p>우주를 만드는 중…</p>
+  </div>
+  <div id="fatal" class="fatal" hidden>
+    <h1></h1>
+    <p></p>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
